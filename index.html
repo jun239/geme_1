@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>3D 障害物よけカーゲーム</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #222; }
+  #info {
+    position: absolute; top: 10px; left: 10px;
+    color: white; font-size: 20px;
+  }
+</style>
+</head>
+<body>
+<div id="info">← → で操作</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+
+<script>
+// === 基本セットアップ ===
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x202020);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+camera.position.set(0, 5, 10);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// === 車（プレイヤー） ===
+const carGeometry = new THREE.BoxGeometry(1, 1, 2);
+const carMaterial = new THREE.MeshStandardMaterial({ color: 0x00aaff });
+const car = new THREE.Mesh(carGeometry, carMaterial);
+car.position.set(0, 0.5, 0);
+scene.add(car);
+
+// === 地面 ===
+const groundGeometry = new THREE.PlaneGeometry(20, 200);
+const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x333333 });
+const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+// === ライト ===
+const light = new THREE.DirectionalLight(0xffffff, 1);
+light.position.set(5, 10, 5);
+scene.add(light);
+
+// === 障害物 ===
+let obstacles = [];
+function createObstacle() {
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xff4444 });
+  const obs = new THREE.Mesh(geo, mat);
+  obs.position.set((Math.random() * 10 - 5), 0.5, -50);
+  scene.add(obs);
+  obstacles.push(obs);
+}
+
+// === 操作 ===
+let moveLeft = false;
+let moveRight = false;
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") moveLeft = true;
+  if (e.key === "ArrowRight") moveRight = true;
+});
+document.addEventListener("keyup", (e) => {
+  if (e.key === "ArrowLeft") moveLeft = false;
+  if (e.key === "ArrowRight") moveRight = false;
+});
+
+// === 当たり判定 ===
+function checkCollision(a, b) {
+  const aBox = new THREE.Box3().setFromObject(a);
+  const bBox = new THREE.Box3().setFromObject(b);
+  return aBox.intersectsBox(bBox);
+}
+
+// === メインループ ===
+let frame = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  // 車の移動
+  if (moveLeft) car.position.x -= 0.1;
+  if (moveRight) car.position.x += 0.1;
+
+  // カメラ追従
+  camera.position.x = car.position.x;
+  camera.position.z = car.position.z + 10;
+  camera.lookAt(car.position);
+
+  // 障害物生成
+  frame++;
+  if (frame % 60 === 0) createObstacle();
+
+  // 障害物移動
+  obstacles.forEach((obs) => {
+    obs.position.z += 0.3;
+
+    // 当たり判定
+    if (checkCollision(car, obs)) {
+      alert("ゲームオーバー！");
+      location.reload();
+    }
+  });
+
+  renderer.render(scene, camera);
+}
+
+animate();
+</script>
+</body>
+</html>
